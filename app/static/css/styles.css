@@ -65,6 +65,25 @@
 .duplicate-group-header {
     background: linear-gradient(135deg, #1f2937 0%, #374151 100%);
     border-bottom: 1px solid #4b5563;
+    transition: background-color 0.2s ease;
+}
+
+.duplicate-group-header:hover {
+    background: linear-gradient(135deg, #374151 0%, #4b5563 100%);
+}
+
+.group-toggle-icon {
+    color: #9ca3af;
+    font-size: 14px;
+}
+
+.group-content {
+    transition: all 0.3s ease-out;
+    overflow: hidden;
+}
+
+.group-selection-count {
+    font-family: 'Courier New', monospace;
 }
 
 /* File preview styling */

@@ -4,10 +4,8 @@ Modern web interface for finding and removing duplicate files
 """
 
 import asyncio
-import logging
 import webbrowser
 from pathlib import Path
-from typing import List
 
 import uvicorn
 from fastapi import (
@@ -25,11 +23,8 @@ from fastapi.templating import Jinja2Templates
 from app.services.duplicate_finder import DuplicateFinder
 from app.services.file_manager import FileManager
 from app.services.file_scanner import FileScanner
+from app.utils.logger import logger
 from app.utils.websocket_manager import WebSocketManager
-
-# Setup logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -86,10 +81,16 @@ async def get_results():
 
 
 @app.post("/api/delete")
-async def delete_files(file_paths: List[str]):
+async def delete_files(request: dict):
     """Delete selected files"""
     try:
-        deleted_files = await file_manager.delete_files(file_paths)
+        file_paths = request.get("file_paths", [])
+        use_recycle_bin = request.get("use_recycle_bin", True)  # Default to recycle bin
+
+        if not file_paths:
+            raise HTTPException(status_code=400, detail="file_paths is required")
+
+        deleted_files = await file_manager.delete_files(file_paths, use_recycle_bin)
         return {"deleted": deleted_files, "count": len(deleted_files)}
     except Exception as e:
         logger.error(f"Error deleting files: {e}")
@@ -249,4 +250,4 @@ if __name__ == "__main__":
     timer.start()
 
     # Start the server
-    uvicorn.run("main:app", host="127.0.0.1", port=port, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=port)

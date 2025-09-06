@@ -9,6 +9,7 @@ class DuplicateRemover {
         this.initializeElements();
         this.bindEvents();
         this.connectWebSocket();
+        this.loadSettings();
     }
 
     initializeElements() {
@@ -47,6 +48,15 @@ class DuplicateRemover {
         this.previewContent = document.getElementById('preview-content');
         this.previewTitle = document.getElementById('preview-title');
         this.closePreviewBtn = document.getElementById('close-preview');
+
+        // Settings modal
+        this.settingsModal = document.getElementById('settings-modal');
+        this.settingsBtn = document.getElementById('settings-btn');
+        this.closeSettingsBtn = document.getElementById('close-settings');
+        this.cancelSettingsBtn = document.getElementById('cancel-settings');
+        this.saveSettingsBtn = document.getElementById('save-settings');
+        this.recycleOption = document.getElementById('recycle-option');
+        this.permanentOption = document.getElementById('permanent-option');
     }
 
     bindEvents() {
@@ -65,6 +75,15 @@ class DuplicateRemover {
         this.closePreviewBtn.addEventListener('click', () => this.closePreview());
         this.previewModal.addEventListener('click', (e) => {
             if (e.target === this.previewModal) this.closePreview();
+        });
+
+        // Settings modal
+        this.settingsBtn.addEventListener('click', () => this.openSettings());
+        this.closeSettingsBtn.addEventListener('click', () => this.closeSettings());
+        this.cancelSettingsBtn.addEventListener('click', () => this.closeSettings());
+        this.saveSettingsBtn.addEventListener('click', () => this.saveSettings());
+        this.settingsModal.addEventListener('click', (e) => {
+            if (e.target === this.settingsModal) this.closeSettings();
         });
     }
 
@@ -215,6 +234,11 @@ class DuplicateRemover {
         this.duplicateFilesCount.textContent = totalFiles;
         this.wastedSpaceCount.textContent = `${totalWastedSpace.toFixed(1)} MB`;
 
+        // Clean up selection state if not auto-selecting
+        if (!autoSelect) {
+            this.cleanupSelectionState();
+        }
+
         // Display groups
         this.duplicateGroupsContainer.innerHTML = '';
         this.duplicateGroups.forEach((group, index) => {
@@ -224,7 +248,13 @@ class DuplicateRemover {
         // Auto-select duplicates only on initial load
         if (autoSelect) {
             this.autoSelectDuplicates();
+        } else {
+            // Restore valid selections after DOM regeneration
+            this.restoreValidSelections();
         }
+
+        // Initialize selection counts
+        this.updateAllGroupSelectionCounts();
 
         this.resultsSection.classList.remove('hidden');
         this.progressSection.classList.add('hidden');
@@ -233,25 +263,38 @@ class DuplicateRemover {
     createDuplicateGroupElement(group, index) {
         const groupElement = document.createElement('div');
         groupElement.className = 'duplicate-group';
+        groupElement.setAttribute('data-group-index', index);
+
         groupElement.innerHTML = `
-            <div class="duplicate-group-header p-4">
+            <div class="duplicate-group-header p-4 cursor-pointer" data-group="${index}">
                 <div class="flex justify-between items-center">
-                    <div>
-                        <h3 class="font-semibold text-lg">Duplicate Group ${index + 1}</h3>
-                        <p class="text-gray-400 text-sm">
-                            ${group.file_count} files • ${group.size_mb.toFixed(1)} MB each •
-                            ${group.wasted_space_mb.toFixed(1)} MB wasted
-                        </p>
+                    <div class="flex items-center space-x-3">
+                        <i class="fas fa-chevron-down group-toggle-icon transition-transform duration-200"></i>
+                        <div>
+                            <p class="text-gray-300 text-base font-medium">
+                                ${group.file_count} files • ${group.size_mb.toFixed(1)} MB each •
+                                ${group.wasted_space_mb.toFixed(1)} MB wasted
+                                ${group.file_count > 100 ? '<span class="ml-2 px-2 py-1 bg-red-600 text-white text-xs rounded">ALL FILES MODE</span>' : ''}
+                            </p>
+                            <p class="text-gray-500 text-sm group-selection-count">
+                                <span class="selected-count">0</span> of ${group.file_count} selected for deletion
+                                ${group.file_count > 100 ? '<span class="ml-2 text-red-400">(>100 files: will select all including original)</span>' : ''}
+                            </p>
+                        </div>
                     </div>
-                    <div class="flex space-x-2">
+                    <div class="flex items-center space-x-2">
                         <button class="select-duplicates-group-btn px-3 py-1 bg-yellow-600 hover:bg-yellow-700 rounded text-sm"
-                                data-group="${index}">
-                            Select Duplicates
+                                data-group="${index}" onclick="event.stopPropagation();">
+                            ${group.file_count > 100 ? 'Select All Files' : 'Select Duplicates'}
+                        </button>
+                        <button class="delete-group-selected-btn px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-sm"
+                                data-group="${index}" onclick="event.stopPropagation();">
+                            <i class="fas fa-trash mr-1"></i>Delete Selected
                         </button>
                     </div>
                 </div>
             </div>
-            <div class="p-4 file-grid">
+            <div class="group-content p-4 file-grid" data-group="${index}">
                 ${group.files.map(file => this.createFileCardHTML(file)).join('')}
             </div>
         `;
@@ -338,15 +381,28 @@ class DuplicateRemover {
     }
 
     bindGroupEvents(groupElement, group, groupIndex) {
+        // Group header toggle
+        const header = groupElement.querySelector('.duplicate-group-header');
+        header.addEventListener('click', () => {
+            this.toggleGroup(groupIndex);
+        });
+
         // Select duplicates button
         groupElement.querySelector('.select-duplicates-group-btn').addEventListener('click', () => {
             this.selectDuplicatesInGroup(group);
+            this.updateGroupSelectionCount(groupIndex);
+        });
+
+        // Delete selected in group button
+        groupElement.querySelector('.delete-group-selected-btn').addEventListener('click', () => {
+            this.deleteSelectedInGroup(groupIndex);
         });
 
         // File checkboxes
         groupElement.querySelectorAll('.file-checkbox').forEach(checkbox => {
             checkbox.addEventListener('change', (e) => {
                 this.toggleFileSelection(e.target.dataset.path, e.target.checked);
+                this.updateGroupSelectionCount(groupIndex);
             });
         });
 
@@ -376,8 +432,11 @@ class DuplicateRemover {
         // Clear current selections for this group first
         this.clearGroupSelection(group);
 
-        // Select all except the first file (by original order)
-        group.files.slice(1).forEach(file => {
+        // If group has more than 100 files, select ALL files (including the "original")
+        // Otherwise, select all except the first file (by original order)
+        const filesToSelect = group.files.length > 100 ? group.files : group.files.slice(1);
+
+        filesToSelect.forEach(file => {
             this.selectFile(file.path);
         });
     }
@@ -424,10 +483,13 @@ class DuplicateRemover {
     }
 
     autoSelectDuplicates() {
-        // Auto-select all duplicates except the first file in each group (by original order)
+        // Auto-select duplicates with smart logic based on group size
         this.duplicateGroups.forEach(group => {
-            // Skip the first file (index 0), select all others
-            group.files.slice(1).forEach(file => {
+            // If group has more than 100 files, select ALL files (including the "original")
+            // Otherwise, select all except the first file (by original order)
+            const filesToSelect = group.files.length > 100 ? group.files : group.files.slice(1);
+
+            filesToSelect.forEach(file => {
                 this.selectFile(file.path);
             });
         });
@@ -437,14 +499,19 @@ class DuplicateRemover {
         this.selectedFiles.clear();
         document.querySelectorAll('.file-checkbox').forEach(checkbox => {
             checkbox.checked = false;
-            checkbox.closest('.file-card').classList.remove('selected');
+            const fileCard = checkbox.closest('.file-card');
+            if (fileCard) {
+                fileCard.classList.remove('selected');
+            }
         });
+        this.updateAllGroupSelectionCounts();
     }
 
     selectAllDuplicates() {
         this.selectNone();
-        this.duplicateGroups.forEach(group => {
+        this.duplicateGroups.forEach((group, index) => {
             this.selectDuplicatesInGroup(group);
+            this.updateGroupSelectionCount(index);
         });
     }
 
@@ -454,6 +521,86 @@ class DuplicateRemover {
         } else {
             this.unselectFile(filePath);
         }
+    }
+
+    toggleGroup(groupIndex) {
+        const groupElement = document.querySelector(`[data-group-index="${groupIndex}"]`);
+        if (!groupElement) return;
+
+        const content = groupElement.querySelector('.group-content');
+        const icon = groupElement.querySelector('.group-toggle-icon');
+
+        if (content.style.display === 'none') {
+            // Expand
+            content.style.display = 'block';
+            icon.style.transform = 'rotate(0deg)';
+        } else {
+            // Collapse
+            content.style.display = 'none';
+            icon.style.transform = 'rotate(-90deg)';
+        }
+    }
+
+    updateGroupSelectionCount(groupIndex) {
+        const group = this.duplicateGroups[groupIndex];
+        if (!group) return;
+
+        // Count selected files in this group
+        const selectedInGroup = group.files.filter(file =>
+            this.selectedFiles.has(file.path)
+        ).length;
+
+        // Update the display
+        const groupElement = document.querySelector(`[data-group-index="${groupIndex}"]`);
+        if (groupElement) {
+            const countElement = groupElement.querySelector('.selected-count');
+            if (countElement) {
+                countElement.textContent = selectedInGroup;
+            }
+        }
+    }
+
+    updateAllGroupSelectionCounts() {
+        // Update selection counts for all groups
+        this.duplicateGroups.forEach((group, index) => {
+            this.updateGroupSelectionCount(index);
+        });
+    }
+
+    cleanupSelectionState() {
+        // Remove any selected files that no longer exist in current duplicate groups
+        const currentFilePaths = new Set();
+        this.duplicateGroups.forEach(group => {
+            group.files.forEach(file => {
+                currentFilePaths.add(file.path);
+            });
+        });
+
+        // Remove selections for files that no longer exist
+        const filesToRemove = [];
+        this.selectedFiles.forEach(filePath => {
+            if (!currentFilePaths.has(filePath)) {
+                filesToRemove.push(filePath);
+            }
+        });
+
+        filesToRemove.forEach(filePath => {
+            this.selectedFiles.delete(filePath);
+        });
+    }
+
+    restoreValidSelections() {
+        // Restore visual selection state for files that are still selected
+        this.selectedFiles.forEach(filePath => {
+            const checkbox = this.findCheckboxByPath(filePath);
+            if (checkbox) {
+                checkbox.checked = true;
+                const fileCard = checkbox.closest('.file-card');
+                if (fileCard) {
+                    fileCard.classList.add('selected');
+                }
+            }
+        });
     }
 
     removeDeletedFilesFromData(deletedFilePaths) {
@@ -485,6 +632,9 @@ class DuplicateRemover {
                 };
             })
             .filter(group => group !== null); // Remove groups with no duplicates
+
+        // Additional cleanup: ensure selectedFiles only contains valid file paths
+        this.cleanupSelectionState();
     }
 
     async deleteSelected() {
@@ -506,7 +656,10 @@ class DuplicateRemover {
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(Array.from(this.selectedFiles))
+                body: JSON.stringify({
+                    file_paths: Array.from(this.selectedFiles),
+                    use_recycle_bin: this.getRecycleBinSetting()
+                })
             });
 
             if (!response.ok) {
@@ -530,8 +683,66 @@ class DuplicateRemover {
         }
     }
 
+    async deleteSelectedInGroup(groupIndex) {
+        const group = this.duplicateGroups[groupIndex];
+        if (!group) return;
+
+        // Get selected files in this group
+        const selectedInGroup = group.files.filter(file =>
+            this.selectedFiles.has(file.path)
+        );
+
+        if (selectedInGroup.length === 0) {
+            this.showError('No files selected in this group');
+            return;
+        }
+
+        const fileCount = selectedInGroup.length;
+        if (!confirm(`Are you sure you want to delete ${fileCount} selected files from this group? This action cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            this.showLoading(`Deleting ${fileCount} files from group...`);
+
+            const filePaths = selectedInGroup.map(file => file.path);
+            const response = await fetch('/api/delete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    file_paths: filePaths,
+                    use_recycle_bin: this.getRecycleBinSetting()
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result = await response.json();
+            this.hideLoading();
+
+            // Remove deleted files from internal data structures
+            this.removeDeletedFilesFromData(result.deleted);
+
+            // Refresh the display with updated data (don't auto-select after deletion)
+            this.displayResults(false);
+
+            this.showSuccess(`Successfully deleted ${result.count} files from group`);
+
+        } catch (error) {
+            this.hideLoading();
+            this.handleError(`Error deleting files: ${error.message}`);
+        }
+    }
+
     async previewFile(filePath) {
         try {
+            // Stop any currently playing media before loading new content
+            this.stopAllMedia();
+
             this.previewTitle.textContent = this.getFileName(filePath);
             this.previewContent.innerHTML = '<div class="flex justify-center items-center h-64"><div class="spinner"></div></div>';
             this.previewModal.classList.remove('hidden');
@@ -627,7 +838,35 @@ class DuplicateRemover {
         }
     }
 
+    stopAllMedia() {
+        // Stop any playing media (video/audio) in the preview content
+        const videos = this.previewContent.querySelectorAll('video');
+        const audios = this.previewContent.querySelectorAll('audio');
+
+        videos.forEach(video => {
+            video.pause();
+            video.currentTime = 0; // Reset to beginning
+            // Remove src to fully stop loading
+            video.removeAttribute('src');
+            video.load(); // Reset the video element
+        });
+
+        audios.forEach(audio => {
+            audio.pause();
+            audio.currentTime = 0; // Reset to beginning
+            // Remove src to fully stop loading
+            audio.removeAttribute('src');
+            audio.load(); // Reset the audio element
+        });
+    }
+
     closePreview() {
+        // Stop any playing media before closing
+        this.stopAllMedia();
+
+        // Clear the content to ensure media is fully stopped
+        this.previewContent.innerHTML = '';
+
         this.previewModal.classList.add('hidden');
     }
 
@@ -789,6 +1028,45 @@ class DuplicateRemover {
             '.m4v': 'video/mp4'
         };
         return mimeTypes[ext] || 'video/mp4';
+    }
+
+    // Settings methods
+    loadSettings() {
+        const settings = JSON.parse(localStorage.getItem('duplicateRemoverSettings') || '{}');
+        const useRecycleBin = settings.useRecycleBin !== false; // Default to true
+
+        if (useRecycleBin) {
+            this.recycleOption.checked = true;
+        } else {
+            this.permanentOption.checked = true;
+        }
+    }
+
+    saveSettings() {
+        const useRecycleBin = this.recycleOption.checked;
+        const settings = {
+            useRecycleBin: useRecycleBin
+        };
+
+        localStorage.setItem('duplicateRemoverSettings', JSON.stringify(settings));
+        this.closeSettings();
+
+        const method = useRecycleBin ? 'Recycle Bin' : 'Permanent Deletion';
+        this.showSuccess(`Settings saved! Deletion method: ${method}`);
+    }
+
+    getRecycleBinSetting() {
+        const settings = JSON.parse(localStorage.getItem('duplicateRemoverSettings') || '{}');
+        return settings.useRecycleBin !== false; // Default to true
+    }
+
+    openSettings() {
+        this.loadSettings(); // Refresh settings display
+        this.settingsModal.classList.remove('hidden');
+    }
+
+    closeSettings() {
+        this.settingsModal.classList.add('hidden');
     }
 }
 

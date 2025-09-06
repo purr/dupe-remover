@@ -18,6 +18,9 @@
                     <h1 class="text-2xl font-bold text-white">Duplicate File Remover</h1>
                 </div>
                 <div class="flex items-center space-x-4">
+                    <button id="settings-btn" class="px-3 py-1 bg-gray-600 hover:bg-gray-500 rounded text-sm transition-colors">
+                        <i class="fas fa-cog mr-2"></i>Settings
+                    </button>
                     <span id="status-indicator" class="px-3 py-1 rounded-full text-sm bg-gray-700">Ready</span>
                 </div>
             </div>
@@ -153,6 +156,57 @@
             </div>
             <div id="preview-content" class="flex-1 p-4 overflow-auto">
                 <!-- Preview content will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-lg max-w-md w-full mx-4">
+            <div class="flex justify-between items-center p-4 border-b border-gray-700">
+                <h3 class="text-lg font-semibold">Settings</h3>
+                <button id="close-settings" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-4">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <label class="text-sm font-medium text-gray-300">Deletion Method</label>
+                            <p class="text-xs text-gray-500 mt-1">Choose how files should be deleted</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="flex items-center space-x-3 cursor-pointer">
+                            <input type="radio" name="deletion-method" value="recycle" id="recycle-option"
+                                   class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500">
+                            <div>
+                                <span class="text-sm font-medium text-gray-300">Move to Recycle Bin/Trash</span>
+                                <p class="text-xs text-gray-500">Safer option - files can be recovered</p>
+                            </div>
+                        </label>
+
+                        <label class="flex items-center space-x-3 cursor-pointer">
+                            <input type="radio" name="deletion-method" value="permanent" id="permanent-option"
+                                   class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500">
+                            <div>
+                                <span class="text-sm font-medium text-gray-300">Permanent Deletion</span>
+                                <p class="text-xs text-gray-500">Files are permanently deleted - cannot be recovered</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-gray-700">
+                    <button id="cancel-settings" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded transition-colors">
+                        Cancel
+                    </button>
+                    <button id="save-settings" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded transition-colors">
+                        Save Settings
+                    </button>
+                </div>
             </div>
         </div>
     </div>

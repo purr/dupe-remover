@@ -1,14 +1,12 @@
 """
-Duplicate file finder service
+Duplicate file finder service with optimized processing
 """
 
-import logging
 from collections import defaultdict
-from typing import Dict, List
+from typing import List
 
 from app.models.scan_result import DuplicateGroup, FileInfo
-
-logger = logging.getLogger(__name__)
+from app.utils.logger import logger
 
 
 class DuplicateFinder:
@@ -18,22 +16,43 @@ class DuplicateFinder:
         self.duplicate_groups: List[DuplicateGroup] = []
 
     def find_duplicates(self, files: List[FileInfo]) -> List[DuplicateGroup]:
-        """Find duplicate files using both MD5 and SHA256 hashes"""
+        """Find duplicate files using both MD5 and SHA256 hashes with optimized processing"""
         self.duplicate_groups.clear()
 
-        # Group files by combined hash (MD5 + SHA256 for better accuracy)
-        hash_groups = defaultdict(list)
+        if not files:
+            logger.info("No files to process for duplicates")
+            return self.duplicate_groups
+
+        # Pre-filter: Group files by size first (much faster than hash comparison)
+        logger.info(f"Processing {len(files)} files for duplicates")
+        size_groups = defaultdict(list)
 
         for file_info in files:
             # Skip files with failed hashing (empty hashes)
             if not file_info.md5_hash or not file_info.sha256_hash:
                 continue
+            size_groups[file_info.size].append(file_info)
 
+        # Only process size groups with multiple files
+        potential_duplicates = []
+        for size, file_list in size_groups.items():
+            if len(file_list) > 1:
+                potential_duplicates.extend(file_list)
+
+        logger.info(
+            f"Found {len(potential_duplicates)} potential duplicates after size filtering"
+        )
+
+        # Group potential duplicates by combined hash (MD5 + SHA256 for better accuracy)
+        hash_groups = defaultdict(list)
+
+        for file_info in potential_duplicates:
             # Use combined hash as key for maximum accuracy
             combined_hash = f"{file_info.md5_hash}_{file_info.sha256_hash}"
             hash_groups[combined_hash].append(file_info)
 
-        # Find groups with more than one file (duplicates)
+        # Find groups with more than one file (actual duplicates)
+        duplicate_count = 0
         for hash_key, file_group in hash_groups.items():
             if len(file_group) > 1:
                 # Sort files by modification time (oldest first)
@@ -46,11 +65,14 @@ class DuplicateFinder:
                     hash_key=hash_key, files=file_group, total_size=total_size
                 )
                 self.duplicate_groups.append(duplicate_group)
+                duplicate_count += len(file_group)
 
-        # Sort by wasted space (largest first)
+        # Sort by wasted space (largest first) for better user experience
         self.duplicate_groups.sort(key=lambda g: g.wasted_space_mb, reverse=True)
 
-        logger.info(f"Found {len(self.duplicate_groups)} duplicate groups")
+        logger.info(
+            f"Found {len(self.duplicate_groups)} duplicate groups containing {duplicate_count} files"
+        )
         return self.duplicate_groups
 
     def get_results(self) -> List[DuplicateGroup]:

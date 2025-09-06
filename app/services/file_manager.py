@@ -1,54 +1,105 @@
 """
-File management service for deletion and file operations
+File management service for deletion and file operations with concurrent processing
 """
 
 import asyncio
-import logging
 import mimetypes
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List
 
-logger = logging.getLogger(__name__)
+from app.utils.logger import logger
 
 
 class FileManager:
-    """Manages file operations like deletion and preview"""
+    """Manages file operations like deletion and preview with concurrent processing"""
 
-    async def delete_files(self, file_paths: List[str]) -> List[str]:
-        """Delete specified files and return list of successfully deleted files"""
+    def __init__(self, max_workers: int = None):
+        # Use more workers for file operations (deletion/recycle bin operations)
+        self.max_workers = max_workers or min(64, (os.cpu_count() or 1) * 8)
+
+    async def delete_files(
+        self, file_paths: List[str], use_recycle_bin: bool = True
+    ) -> List[str]:
+        """Delete specified files concurrently and return list of successfully deleted files"""
+        if not file_paths:
+            return []
+
+        # Process files in larger batches for better performance
+        batch_size = min(100, len(file_paths))
         deleted_files = []
 
-        for file_path in file_paths:
-            try:
-                path_obj = Path(file_path)
-                if path_obj.exists() and path_obj.is_file():
-                    # Move to recycle bin on Windows, or delete directly on other systems
-                    if os.name == "nt":
-                        # On Windows, try to use send2trash for safer deletion
-                        try:
-                            import send2trash
+        logger.info(
+            f"Starting deletion of {len(file_paths)} files using {self.max_workers} workers in batches of {batch_size}"
+        )
 
-                            send2trash.send2trash(str(path_obj))
-                        except ImportError:
-                            # Fallback to direct deletion
-                            path_obj.unlink()
-                    else:
-                        path_obj.unlink()
+        with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+            for i in range(0, len(file_paths), batch_size):
+                batch = file_paths[i : i + batch_size]
 
-                    deleted_files.append(file_path)
-                    logger.info(f"Deleted file: {file_path}")
-                else:
-                    logger.warning(f"File not found or not a file: {file_path}")
+                # Process batch concurrently
+                tasks = [
+                    asyncio.get_event_loop().run_in_executor(
+                        executor, self._delete_file_sync, file_path, use_recycle_bin
+                    )
+                    for file_path in batch
+                ]
 
-            except Exception as e:
-                logger.error(f"Error deleting file {file_path}: {e}")
-                continue
+                # Wait for batch completion
+                batch_results = await asyncio.gather(*tasks, return_exceptions=True)
 
-            # Small delay to prevent system overload
-            await asyncio.sleep(0.001)
+                for j, result in enumerate(batch_results):
+                    if isinstance(result, Exception):
+                        logger.error(f"Error deleting file {batch[j]}: {result}")
+                        continue
 
+                    if result:  # result is the file path if successful, None if failed
+                        deleted_files.append(result)
+
+        success_rate = (len(deleted_files) / len(file_paths)) * 100 if file_paths else 0
+        logger.success(
+            f"Deletion complete: {len(deleted_files)}/{len(file_paths)} files ({success_rate:.1f}% success rate)"
+        )
         return deleted_files
+
+    def _delete_file_sync(self, file_path: str, use_recycle_bin: bool = True) -> str:
+        """Delete a single file synchronously (for thread pool execution)"""
+        try:
+            path_obj = Path(file_path)
+            if not path_obj.exists() or not path_obj.is_file():
+                logger.warning(f"File not found or not a file: {file_path}")
+                return None
+
+            if use_recycle_bin:
+                # Try to move to recycle bin/trash
+                try:
+                    import send2trash
+
+                    send2trash.send2trash(str(path_obj))
+                    logger.info(f"Moved to recycle bin: {file_path}")
+                except ImportError:
+                    logger.warning(
+                        "send2trash not available, falling back to permanent deletion"
+                    )
+                    path_obj.unlink()
+                    logger.info(f"Permanently deleted: {file_path}")
+                except Exception as e:
+                    logger.error(
+                        f"Error moving to recycle bin {file_path}: {e}, trying permanent deletion"
+                    )
+                    path_obj.unlink()
+                    logger.info(f"Permanently deleted: {file_path}")
+            else:
+                # Permanent deletion
+                path_obj.unlink()
+                logger.info(f"Permanently deleted: {file_path}")
+
+            return file_path
+
+        except Exception as e:
+            logger.error(f"Error deleting file {file_path}: {e}")
+            return None
 
     def get_file_info(self, file_path: str) -> Dict[str, Any]:
         """Get detailed file information"""

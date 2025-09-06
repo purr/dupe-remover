@@ -3,12 +3,11 @@ WebSocket connection manager for real-time updates
 """
 
 import json
-import logging
 from typing import Any, Dict, List
 
 from fastapi import WebSocket
 
-logger = logging.getLogger(__name__)
+from app.utils.logger import logger
 
 
 class WebSocketManager:
