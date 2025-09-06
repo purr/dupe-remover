@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duplicate File Remover</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="/static/css/styles.css" rel="stylesheet">
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <!-- Header -->
+    <header class="bg-gray-800 shadow-lg border-b border-gray-700">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <i class="fas fa-copy text-blue-400 text-2xl"></i>
+                    <h1 class="text-2xl font-bold text-white">Duplicate File Remover</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span id="status-indicator" class="px-3 py-1 rounded-full text-sm bg-gray-700">Ready</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-6 py-8">
+        <!-- Scan Section -->
+        <div class="bg-gray-800 rounded-lg shadow-xl p-6 mb-8">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-folder-open mr-2 text-blue-400"></i>
+                Scan for Duplicates
+            </h2>
+
+            <form id="scan-form" class="space-y-4">
+                <div>
+                    <label for="folder-path" class="block text-sm font-medium text-gray-300 mb-2">
+                        Folder Path
+                    </label>
+                    <div class="flex space-x-2">
+                        <input
+                            type="text"
+                            id="folder-path"
+                            name="folder_path"
+                            placeholder="C:\Users\YourName\Documents"
+                            class="flex-1 px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                            required
+                        >
+                        <button
+                            type="button"
+                            id="browse-btn"
+                            class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded-lg transition-colors"
+                            title="Browse for folder"
+                        >
+                            <i class="fas fa-folder"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button
+                    type="submit"
+                    id="scan-btn"
+                    class="w-full bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <i class="fas fa-search mr-2"></i>
+                    Start Scan
+                </button>
+            </form>
+        </div>
+
+        <!-- Progress Section -->
+        <div id="progress-section" class="bg-gray-800 rounded-lg shadow-xl p-6 mb-8 hidden">
+            <h3 class="text-lg font-semibold mb-4">Scanning Progress</h3>
+
+            <div class="space-y-4">
+                <div class="w-full bg-gray-700 rounded-full h-3">
+                    <div id="progress-bar" class="bg-blue-600 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+
+                <div class="flex justify-between text-sm text-gray-400">
+                    <span id="progress-text">Ready to scan...</span>
+                    <span id="progress-percent">0%</span>
+                </div>
+
+                <div id="current-file" class="text-sm text-gray-300 truncate"></div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-section" class="hidden">
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="bg-gray-800 rounded-lg p-6 text-center">
+                    <i class="fas fa-copy text-red-400 text-3xl mb-2"></i>
+                    <div class="text-2xl font-bold text-white" id="duplicate-groups">0</div>
+                    <div class="text-gray-400">Duplicate Groups</div>
+                </div>
+                <div class="bg-gray-800 rounded-lg p-6 text-center">
+                    <i class="fas fa-files-o text-yellow-400 text-3xl mb-2"></i>
+                    <div class="text-2xl font-bold text-white" id="duplicate-files">0</div>
+                    <div class="text-gray-400">Duplicate Files</div>
+                </div>
+                <div class="bg-gray-800 rounded-lg p-6 text-center">
+                    <i class="fas fa-hdd-o text-green-400 text-3xl mb-2"></i>
+                    <div class="text-2xl font-bold text-white" id="wasted-space">0 MB</div>
+                    <div class="text-gray-400">Wasted Space</div>
+                </div>
+            </div>
+
+            <!-- Bulk Actions -->
+            <div class="bg-gray-800 rounded-lg p-6 mb-6">
+                <h3 class="text-lg font-semibold mb-4">Bulk Actions</h3>
+                <div class="flex flex-wrap gap-3">
+                    <button id="select-none-btn" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded-lg transition-colors">
+                        <i class="fas fa-square mr-2"></i>Select None
+                    </button>
+                    <button id="select-duplicates-btn" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 rounded-lg transition-colors">
+                        <i class="fas fa-copy mr-2"></i>Select All Duplicates
+                    </button>
+                    <button id="delete-selected-btn" class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg transition-colors">
+                        <i class="fas fa-trash mr-2"></i>Delete Selected
+                    </button>
+                </div>
+            </div>
+
+            <!-- Duplicate Groups -->
+            <div id="duplicate-groups-container" class="space-y-6">
+                <!-- Groups will be populated here -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Loading Modal -->
+    <div id="loading-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-lg p-8 max-w-md w-full mx-4">
+            <div class="text-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-400 mx-auto mb-4"></div>
+                <h3 class="text-lg font-semibold mb-2">Processing...</h3>
+                <p id="loading-text" class="text-gray-400">Please wait while we process your request.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preview Modal -->
+    <div id="preview-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-lg max-w-4xl max-h-4xl w-full h-full m-4 flex flex-col">
+            <div class="flex justify-between items-center p-4 border-b border-gray-700">
+                <h3 id="preview-title" class="text-lg font-semibold truncate">File Preview</h3>
+                <button id="close-preview" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div id="preview-content" class="flex-1 p-4 overflow-auto">
+                <!-- Preview content will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

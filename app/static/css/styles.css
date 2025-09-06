@@ -1,0 +1,227 @@
+/* Custom styles for the duplicate file remover */
+
+/* Dark theme colors */
+:root {
+    --bg-primary: #111827;
+    --bg-secondary: #1f2937;
+    --bg-tertiary: #374151;
+    --text-primary: #f9fafb;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent-blue: #3b82f6;
+    --accent-red: #ef4444;
+    --accent-green: #10b981;
+    --accent-yellow: #f59e0b;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--bg-tertiary);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #4b5563;
+}
+
+/* File card styling */
+.file-card {
+    background: var(--bg-secondary);
+    border: 1px solid #374151;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+}
+
+.file-card:hover {
+    border-color: var(--accent-blue);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.file-card.selected {
+    border-color: var(--accent-red);
+    background: rgba(239, 68, 68, 0.15);
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.3);
+    transform: translateY(-1px);
+}
+
+/* Duplicate group styling */
+.duplicate-group {
+    background: var(--bg-secondary);
+    border: 1px solid #374151;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.duplicate-group-header {
+    background: linear-gradient(135deg, #1f2937 0%, #374151 100%);
+    border-bottom: 1px solid #4b5563;
+}
+
+/* File preview styling */
+.file-preview {
+    max-width: 100px;
+    max-height: 100px;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+.file-preview-container {
+    position: relative;
+    display: inline-block;
+}
+
+.file-preview-container video {
+    pointer-events: none; /* Prevent video controls in thumbnail */
+}
+
+.file-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-tertiary);
+    border-radius: 8px;
+    font-size: 24px;
+}
+
+/* Progress bar animation */
+.progress-bar {
+    transition: width 0.3s ease;
+    background: linear-gradient(90deg, var(--accent-blue), #60a5fa);
+}
+
+/* Button hover effects */
+.btn-hover {
+    transition: all 0.2s ease;
+}
+
+.btn-hover:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* Modal animations */
+.modal-enter {
+    animation: modalEnter 0.3s ease-out;
+}
+
+.modal-exit {
+    animation: modalExit 0.3s ease-in;
+}
+
+@keyframes modalEnter {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes modalExit {
+    from {
+        opacity: 1;
+        transform: scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+}
+
+/* File type specific colors */
+.file-type-image { color: #10b981; }
+.file-type-video { color: #f59e0b; }
+.file-type-audio { color: #8b5cf6; }
+.file-type-document { color: #3b82f6; }
+.file-type-archive { color: #ef4444; }
+.file-type-other { color: #6b7280; }
+
+/* Selection checkbox styling */
+.file-checkbox {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent-red);
+}
+
+/* Responsive grid for file cards */
+.file-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1rem;
+}
+
+/* Status indicators */
+.status-ready { background-color: #065f46; color: #10b981; }
+.status-scanning { background-color: #1e40af; color: #60a5fa; }
+.status-complete { background-color: #065f46; color: #10b981; }
+.status-error { background-color: #991b1b; color: #f87171; }
+
+/* Tooltip styling */
+.tooltip {
+    position: relative;
+}
+
+.tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000;
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+
+.tooltip:hover::after {
+    opacity: 1;
+}
+
+/* Loading spinner */
+.spinner {
+    border: 2px solid transparent;
+    border-top: 2px solid var(--accent-blue);
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* File size formatting */
+.file-size {
+    font-family: 'Courier New', monospace;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+
+/* Path truncation */
+.file-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 300px;
+}
